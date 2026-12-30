@@ -3,6 +3,11 @@ local addon = require("addon")
 local WINDOW = 60
 local PREFIX = "factorio-profiler/"
 
+-- --instrument-mod を付けずに起動した普段のゲームでは、何も出さない。
+local function instrumented()
+  return remote.interfaces[PREFIX .. script.mod_name] ~= nil
+end
+
 local function collect()
   local rows = {}
   for interface in pairs(remote.interfaces) do
@@ -22,8 +27,10 @@ local function counts()
   local list = {}
   for _, item in ipairs(addon.counts or {}) do
     local n = 0
-    for _, surface in pairs(game.surfaces) do n = n + surface.count_entities_filtered{name = item[2]} end
-    list[#list + 1] = {item[1], n}
+    if prototypes.entity[item[2]] then  -- 対象の MOD が入っていない時は飛ばす
+      for _, surface in pairs(game.surfaces) do n = n + surface.count_entities_filtered{name = item[2]} end
+      list[#list + 1] = {item[1], n}
+    end
   end
   return list
 end
@@ -95,6 +102,13 @@ script.on_configuration_changed(init)
 
 script.on_nth_tick(WINDOW, function(event)
   if event.tick == 0 then return end
+  if not instrumented() then
+    for _, player in pairs(game.players) do
+      local frame = player.gui.screen["factorio-profiler"]
+      if frame then frame.destroy() end
+    end
+    return
+  end
   local rows = collect()
   for _, player in pairs(game.connected_players) do show(player, rows) end
   for _, board in pairs(storage.boards) do redraw(board, rows) end
@@ -106,6 +120,10 @@ script.on_nth_tick(WINDOW, function(event)
 end)
 
 commands.add_command("profiler", "Factorio Profiler: /profiler で表示の切り替え、/profiler detail で内訳の切り替え", function(e)
+  if not instrumented() then
+    game.get_player(e.player_index).print("Factorio Profiler: 起動引数 --instrument-mod factorio-profiler が必要です")
+    return
+  end
   local view = storage.view[e.player_index] or {open = true, detail = false}
   if e.parameter == "detail" then view.detail = not view.detail else view.open = not view.open end
   storage.view[e.player_index] = view
