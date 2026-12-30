@@ -20,11 +20,11 @@ MOD ごとのスクリプト時間を、ゲーム中に表示する道具です�
 普段の環境で使う場合は、mods フォルダに配置します。書くのは `factorio-profiler` のフォルダだけです。
 
 ```powershell
-./Install-Profiler.ps1 [-Addon <定義.lua>]
+./Install-Profiler.ps1 [-Addon <定義.lua>] [-Shortcut]
 ./Install-Profiler.ps1 -Uninstall
 ```
 
-そのうえで、起動引数に `--instrument-mod factorio-profiler` を足します (Steam ではゲームのプロパティの「起動オプション」)。引数を付けずに起動した時は、何も表示しません。調べ終わったら引数を外してください。引数がある間はマルチプレイができません。
+調べる時は `Start-Profiling.cmd` をダブルクリックします (`-Shortcut` を付けると、デスクトップにショートカットを作ります)。Steam は起動しておいてください。Steam の「起動オプション」に `--instrument-mod factorio-profiler` を足す方法もあります。引数を付けずに起動した時は、何も表示しません。引数がある間はマルチプレイができません。
 
 ゲーム内では `/profiler` で窓の表示を、`/profiler detail` で処理ごとの内訳を切り替えます。
 
