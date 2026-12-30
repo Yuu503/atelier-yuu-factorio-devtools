@@ -23,6 +23,7 @@ local function collect()
   return rows
 end
 
+-- 全ての面を探すので、大きい工場では重い。窓では自動で呼ばず、/profiler count の時だけにする。
 local function counts()
   local list = {}
   for _, item in ipairs(addon.counts or {}) do
@@ -35,8 +36,8 @@ local function counts()
   return list
 end
 
--- 1 行ずつの LocalisedString にする。
-local function lines(rows, detail, only)
+-- 1 行ずつの LocalisedString にする。counted は counts() の結果。
+local function lines(rows, detail, only, counted)
   local out = {}
   for _, row in ipairs(rows) do
     if not only or only[row.mod] then
@@ -48,7 +49,7 @@ local function lines(rows, detail, only)
       end
     end
   end
-  for _, c in ipairs(counts()) do out[#out + 1] = {"", c[1], ": " .. c[2]} end
+  for _, c in ipairs(counted or {}) do out[#out + 1] = {"", c[1], ": " .. c[2]} end
   return out
 end
 
@@ -68,7 +69,12 @@ local function show(player, rows)
   end
   local body = frame.body
   body.clear()
-  for _, line in ipairs(lines(rows, view.detail)) do
+  local out = lines(rows, view.detail, nil, storage.counted)
+  if addon.counts then
+    out[#out + 1] = storage.counted and ("tick " .. storage.counted_at .. " の数 (/profiler count で数え直す)")
+      or "数は /profiler count で数える"
+  end
+  for _, line in ipairs(out) do
     local label = body.add{type = "label"}
     label.caption = line  -- LuaProfiler は add の引数には渡せない
   end
@@ -76,7 +82,7 @@ end
 
 local function redraw(board, rows)
   local surface = game.surfaces[board.surface]
-  local text = lines(rows, board.detail, board.only)
+  local text = lines(rows, board.detail, board.only, counts())  -- 板は撮影の小さな地図で使う
   for i, line in ipairs(text) do
     local object = board.objects[i]
     if object and object.valid then
@@ -113,19 +119,26 @@ script.on_nth_tick(WINDOW, function(event)
   for _, player in pairs(game.connected_players) do show(player, rows) end
   for _, board in pairs(storage.boards) do redraw(board, rows) end
   if addon.log then
-    for _, line in ipairs(lines(rows, true)) do
+    if not storage.counted then storage.counted, storage.counted_at = counts(), event.tick end  -- 1 回だけ
+    for _, line in ipairs(lines(rows, true, nil, storage.counted)) do
       helpers.write_file("factorio-profiler.log", {"", event.tick, " ", line, "\n"}, true)
     end
   end
 end)
 
-commands.add_command("profiler", "Factorio Profiler: /profiler で表示の切り替え、/profiler detail で内訳の切り替え", function(e)
+commands.add_command("profiler", "Factorio Profiler: /profiler で表示の切り替え、/profiler detail で内訳の切り替え、/profiler count で数を数える", function(e)
   if not instrumented() then
     game.get_player(e.player_index).print("Factorio Profiler: 起動引数 --instrument-mod factorio-profiler が必要です")
     return
   end
   local view = storage.view[e.player_index] or {open = true, detail = false}
-  if e.parameter == "detail" then view.detail = not view.detail else view.open = not view.open end
+  if e.parameter == "detail" then
+    view.detail = not view.detail
+  elseif e.parameter == "count" then
+    storage.counted, storage.counted_at, view.open = counts(), e.tick, true
+  else
+    view.open = not view.open
+  end
   storage.view[e.player_index] = view
 end)
 
