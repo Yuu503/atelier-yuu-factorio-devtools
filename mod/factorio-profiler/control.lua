@@ -1,0 +1,125 @@
+-- 各 MOD の窓口から時間を集めて、画面の窓、ログ、画面内の板に出す。
+local addon = require("addon")
+local WINDOW = 60
+local PREFIX = "factorio-profiler/"
+
+local function collect()
+  local rows = {}
+  for interface in pairs(remote.interfaces) do
+    if interface:sub(1, #PREFIX) == PREFIX then
+      local result = remote.call(interface, "take", WINDOW)
+      if #result.handlers > 0 then
+        result.mod = interface:sub(#PREFIX + 1)
+        rows[#rows + 1] = result
+      end
+    end
+  end
+  table.sort(rows, function(a, b) return a.mod < b.mod end)
+  return rows
+end
+
+local function counts()
+  local list = {}
+  for _, item in ipairs(addon.counts or {}) do
+    local n = 0
+    for _, surface in pairs(game.surfaces) do n = n + surface.count_entities_filtered{name = item[2]} end
+    list[#list + 1] = {item[1], n}
+  end
+  return list
+end
+
+-- 1 行ずつの LocalisedString にする。
+local function lines(rows, detail, only)
+  local out = {}
+  for _, row in ipairs(rows) do
+    if not only or only[row.mod] then
+      out[#out + 1] = {"", row.mod, "  ", row.total}
+      if detail then
+        for _, h in ipairs(row.handlers) do
+          out[#out + 1] = {"", "    ", h.name, " x" .. h.calls .. "  ", h.timer}
+        end
+      end
+    end
+  end
+  for _, c in ipairs(counts()) do out[#out + 1] = {"", c[1], ": " .. c[2]} end
+  return out
+end
+
+local function show(player, rows)
+  local view = storage.view[player.index] or {open = true, detail = false}
+  storage.view[player.index] = view
+  local frame = player.gui.screen["factorio-profiler"]
+  if not view.open then
+    if frame then frame.destroy() end
+    return
+  end
+  if not frame then
+    frame = player.gui.screen.add{type = "frame", name = "factorio-profiler", direction = "vertical",
+      caption = "Factorio Profiler (ms/tick)"}
+    frame.location = {10, 60}
+    frame.add{type = "flow", name = "body", direction = "vertical"}
+  end
+  local body = frame.body
+  body.clear()
+  for _, line in ipairs(lines(rows, view.detail)) do
+    local label = body.add{type = "label"}
+    label.caption = line  -- LuaProfiler は add の引数には渡せない
+  end
+end
+
+local function redraw(board, rows)
+  local surface = game.surfaces[board.surface]
+  local text = lines(rows, board.detail, board.only)
+  for i, line in ipairs(text) do
+    local object = board.objects[i]
+    if object and object.valid then
+      object.text = line
+    else
+      board.objects[i] = rendering.draw_text{surface = surface, text = line, color = {1, 1, 1},
+        target = {board.position[1], board.position[2] + (i - 1) * board.scale * 0.6}, scale = board.scale,
+        use_rich_text = false}
+    end
+  end
+  for i = #board.objects, #text + 1, -1 do
+    if board.objects[i].valid then board.objects[i].destroy() end
+    board.objects[i] = nil
+  end
+end
+
+local function init()
+  storage.view = storage.view or {}
+  storage.boards = storage.boards or {}
+end
+script.on_init(init)
+script.on_configuration_changed(init)
+
+script.on_nth_tick(WINDOW, function(event)
+  if event.tick == 0 then return end
+  local rows = collect()
+  for _, player in pairs(game.connected_players) do show(player, rows) end
+  for _, board in pairs(storage.boards) do redraw(board, rows) end
+  if addon.log then
+    for _, line in ipairs(lines(rows, true)) do
+      helpers.write_file("factorio-profiler.log", {"", event.tick, " ", line, "\n"}, true)
+    end
+  end
+end)
+
+commands.add_command("profiler", "Factorio Profiler: /profiler で表示の切り替え、/profiler detail で内訳の切り替え", function(e)
+  local view = storage.view[e.player_index] or {open = true, detail = false}
+  if e.parameter == "detail" then view.detail = not view.detail else view.open = not view.open end
+  storage.view[e.player_index] = view
+end)
+
+-- 画像や GIF に数値を載せる時に、画面内の文字として描く。
+remote.add_interface("factorio-profiler", {
+  draw = function(args)
+    local only
+    if args.mods then
+      only = {}
+      for _, name in ipairs(args.mods) do only[name] = true end
+    end
+    storage.boards[#storage.boards + 1] = {surface = args.surface or 1, position = args.position or {0, 0},
+      scale = args.scale or 2, detail = args.detail, only = only, objects = {}}
+  end,
+})
