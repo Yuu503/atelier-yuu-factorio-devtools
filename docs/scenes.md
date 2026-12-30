@@ -14,6 +14,7 @@
 | `at` | `{[tick] = function(surface) end}` 途中の操作 | なし |
 | `report(surface)` | 120 tick ごとにログへ出す文。流れの確認用 | なし |
 | `radius`、`tile` | 更地にする範囲と床 | 32、grass-1 |
+| `clouds` | `true` で雲の影と霧を写す | 写さない |
 | `ticks` | `-NoLaunch` で進める tick (数字で直接書く) | 3600 |
 
 場面を組む前に、地形の上の物を消し、全研究を済ませます。

@@ -55,7 +55,7 @@ script.on_event(defines.events.on_tick, function()
     storage.frame = storage.frame + 1
     game.take_screenshot{surface = s, position = POSITION, resolution = SIZE, zoom = ZOOM,
       path = ("capture/f%04d.png"):format(storage.frame), show_gui = false, show_entity_info = false,
-      anti_alias = true, daytime = 0}
+      anti_alias = true, daytime = 0, hide_clouds = not scene.clouds, hide_fog = not scene.clouds}
   end
   if t == STOP then
     game.set_wait_for_screenshots_to_finish()
