@@ -34,7 +34,7 @@ foreach ($mod in $Mods) {
     Copy-Item $mod (Join-Path $modDir $info.name) -Recurse
     $names += $info.name
 }
-@{ name = "factorio-studio"; version = "0.1.0"; title = "Factorio Studio"; author = "yuu"; factorio_version = "2.1"
+@{ name = "factorio-studio"; version = "0.1.0"; title = "Factorio Studio"; author = "Yuu503"; factorio_version = "2.1"
    dependencies = @("base", "space-age") + $names } | ConvertTo-Json | Set-Content (Join-Path $studio "info.json")
 $extra = @()
 if ($Profile) {

@@ -2,7 +2,7 @@
   "name": "factorio-profiler",
   "version": "0.1.0",
   "title": "Factorio Profiler",
-  "author": "yuu",
+  "author": "Yuu503",
   "factorio_version": "2.1",
   "description": "MOD ごとのスクリプト時間を表示する開発用の道具。--instrument-mod factorio-profiler で起動する。",
   "dependencies": ["base"]
